@@ -1,0 +1,829 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Community Complaint Map</title>
+
+  <!-- Leaflet -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"/>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+
+  <!-- Swiper (carousel) -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/Swiper/11.0.5/swiper-bundle.min.css"/>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Swiper/11.0.5/swiper-bundle.min.js"></script>
+
+  <!-- Google Fonts -->
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet"/>
+
+  <style>
+    /* ── Variables ───────────────────────────────────────────────── */
+    :root {
+      --bg:        #0e0f13;
+      --surface:   #16181f;
+      --surface2:  #1e2029;
+      --border:    #2a2d3a;
+      --accent:    #ff4e4e;
+      --green:     #3ddc84;
+      --text:      #e8e9f0;
+      --muted:     #7a7d8e;
+      --radius:    14px;
+      --font-head: 'Syne', sans-serif;
+      --font-body: 'DM Sans', sans-serif;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-body);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ── Header ──────────────────────────────────────────────────── */
+    header {
+      padding: 20px 32px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface);
+      position: sticky;
+      top: 0;
+      z-index: 1000;
+    }
+
+    .logo {
+      font-family: var(--font-head);
+      font-size: 1.3rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .logo-dot {
+      width: 10px; height: 10px;
+      background: var(--accent);
+      border-radius: 50%;
+      animation: pulse 2s infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.5; transform: scale(1.4); }
+    }
+
+    .header-stats {
+      display: flex; gap: 24px;
+    }
+    .stat {
+      text-align: right;
+    }
+    .stat-num {
+      font-family: var(--font-head);
+      font-size: 1.1rem;
+      font-weight: 700;
+    }
+    .stat-label {
+      font-size: 0.7rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+
+    /* ── Layout ──────────────────────────────────────────────────── */
+    .app {
+      display: grid;
+      grid-template-columns: 380px 1fr;
+      flex: 1;
+      height: calc(100vh - 65px);
+    }
+
+    /* ── Sidebar ─────────────────────────────────────────────────── */
+    .sidebar {
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .sidebar-header {
+      padding: 24px 24px 16px;
+      border-bottom: 1px solid var(--border);
+    }
+    .sidebar-header h2 {
+      font-family: var(--font-head);
+      font-size: 1rem;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+    .sidebar-header p {
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    /* ── Form ────────────────────────────────────────────────────── */
+    .form-wrap {
+      padding: 20px 24px;
+      border-bottom: 1px solid var(--border);
+      overflow-y: auto;
+    }
+
+    .field {
+      margin-bottom: 14px;
+    }
+    .field label {
+      display: block;
+      font-size: 0.75rem;
+      font-weight: 500;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      margin-bottom: 6px;
+    }
+    .field input,
+    .field select,
+    .field textarea {
+      width: 100%;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 14px;
+      color: var(--text);
+      font-family: var(--font-body);
+      font-size: 0.88rem;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    .field input:focus,
+    .field select:focus,
+    .field textarea:focus {
+      border-color: var(--accent);
+    }
+    .field textarea {
+      resize: vertical;
+      min-height: 80px;
+    }
+    .field select option {
+      background: var(--surface2);
+    }
+
+    .btn-submit {
+      width: 100%;
+      padding: 12px;
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      font-family: var(--font-head);
+      font-size: 0.9rem;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      cursor: pointer;
+      transition: opacity 0.2s, transform 0.1s;
+    }
+    .btn-submit:hover { opacity: 0.88; }
+    .btn-submit:active { transform: scale(0.98); }
+    .btn-submit:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    .form-msg {
+      margin-top: 10px;
+      font-size: 0.8rem;
+      padding: 8px 12px;
+      border-radius: 6px;
+      display: none;
+    }
+    .form-msg.success { background: rgba(61,220,132,0.12); color: var(--green); display: block; }
+    .form-msg.error   { background: rgba(255,78,78,0.12);  color: var(--accent); display: block; }
+
+    /* ── Legend ──────────────────────────────────────────────────── */
+    .legend {
+      padding: 16px 24px;
+      display: flex;
+      gap: 20px;
+      border-bottom: 1px solid var(--border);
+    }
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+    .pin-dot {
+      width: 12px; height: 12px;
+      border-radius: 50%;
+    }
+    .pin-dot.open     { background: var(--accent); }
+    .pin-dot.resolved { background: var(--green); }
+
+    /* ── Recent list ─────────────────────────────────────────────── */
+    .recent-wrap {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px 24px;
+    }
+    .recent-title {
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      margin-bottom: 12px;
+    }
+    .recent-item {
+      padding: 12px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      margin-bottom: 8px;
+      cursor: pointer;
+      transition: border-color 0.2s;
+    }
+    .recent-item:hover { border-color: var(--accent); }
+    .recent-item-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+      margin-bottom: 4px;
+    }
+    .recent-category {
+      font-size: 0.7rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: var(--accent);
+    }
+    .recent-status {
+      font-size: 0.68rem;
+      padding: 2px 8px;
+      border-radius: 20px;
+      white-space: nowrap;
+    }
+    .recent-status.open     { background: rgba(255,78,78,0.15);  color: var(--accent); }
+    .recent-status.resolved { background: rgba(61,220,132,0.15); color: var(--green); }
+    .recent-address {
+      font-size: 0.8rem;
+      color: var(--text);
+      margin-bottom: 2px;
+    }
+    .recent-desc {
+      font-size: 0.75rem;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .recent-date {
+      font-size: 0.68rem;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
+    /* ── Map ─────────────────────────────────────────────────────── */
+    #map {
+      width: 100%;
+      height: 100%;
+      background: var(--bg);
+    }
+
+    /* ── Modal overlay ───────────────────────────────────────────── */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.65);
+      backdrop-filter: blur(4px);
+      z-index: 2000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s;
+    }
+    .modal-overlay.open {
+      opacity: 1;
+      pointer-events: all;
+    }
+
+    .modal {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      width: 100%;
+      max-width: 560px;
+      overflow: hidden;
+      transform: translateY(16px);
+      transition: transform 0.25s;
+    }
+    .modal-overlay.open .modal { transform: translateY(0); }
+
+    .modal-head {
+      padding: 20px 24px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .modal-head h3 {
+      font-family: var(--font-head);
+      font-size: 0.95rem;
+      font-weight: 700;
+    }
+    .modal-address {
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+    .modal-close {
+      width: 32px; height: 32px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--muted);
+      font-size: 1.1rem;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: color 0.2s;
+    }
+    .modal-close:hover { color: var(--text); }
+
+    .modal-counter {
+      padding: 8px 24px;
+      font-size: 0.73rem;
+      color: var(--muted);
+      background: var(--surface2);
+      border-bottom: 1px solid var(--border);
+    }
+
+    /* ── Swiper ──────────────────────────────────────────────────── */
+    .swiper { padding: 24px !important; }
+    .swiper-slide {
+      height: auto !important;
+    }
+
+    .complaint-card {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+    }
+    .card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 12px;
+    }
+    .card-category {
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--accent);
+    }
+    .card-status {
+      font-size: 0.7rem;
+      padding: 3px 10px;
+      border-radius: 20px;
+    }
+    .card-status.open     { background: rgba(255,78,78,0.15);  color: var(--accent); }
+    .card-status.resolved { background: rgba(61,220,132,0.15); color: var(--green); }
+
+    .card-desc {
+      font-size: 0.88rem;
+      line-height: 1.55;
+      color: var(--text);
+      margin-bottom: 14px;
+    }
+    .card-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.72rem;
+      color: var(--muted);
+      border-top: 1px solid var(--border);
+      padding-top: 12px;
+    }
+
+    .swiper-pagination-bullet { background: var(--muted) !important; }
+    .swiper-pagination-bullet-active { background: var(--accent) !important; }
+    .swiper-button-next,
+    .swiper-button-prev {
+      color: var(--accent) !important;
+      width: 32px !important;
+      height: 32px !important;
+    }
+    .swiper-button-next::after,
+    .swiper-button-prev::after { font-size: 14px !important; font-weight: 900; }
+
+    /* ── Custom Leaflet marker colours ──────────────────────────── */
+    .pin-marker {
+      width: 28px; height: 28px;
+      border-radius: 50% 50% 50% 0;
+      transform: rotate(-45deg);
+      border: 2px solid rgba(0,0,0,0.3);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .pin-marker.open     { background: var(--accent, #ff4e4e); }
+    .pin-marker.resolved { background: var(--green, #3ddc84); }
+    .pin-count {
+      transform: rotate(45deg);
+      color: #fff;
+      font-size: 9px;
+      font-weight: 800;
+      font-family: 'Syne', sans-serif;
+    }
+
+    /* ── Loading spinner ─────────────────────────────────────────── */
+    .map-loading {
+      position: absolute;
+      top: 50%; left: 50%;
+      transform: translate(-50%,-50%);
+      z-index: 500;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      pointer-events: none;
+    }
+    .spinner {
+      width: 36px; height: 36px;
+      border: 3px solid var(--border);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Scrollbar ───────────────────────────────────────────────── */
+    ::-webkit-scrollbar { width: 4px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+
+    /* ── Responsive ──────────────────────────────────────────────── */
+    @media (max-width: 768px) {
+      .app { grid-template-columns: 1fr; grid-template-rows: auto 1fr; height: auto; }
+      .sidebar { max-height: 55vh; }
+      #map { height: 45vh; }
+      .header-stats { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ── Header ────────────────────────────────────────────────────────────── -->
+<header>
+  <div class="logo">
+    <div class="logo-dot"></div>
+    Community Map
+  </div>
+  <div class="header-stats">
+    <div class="stat">
+      <div class="stat-num" id="total-count">—</div>
+      <div class="stat-label">Total</div>
+    </div>
+    <div class="stat">
+      <div class="stat-num" id="open-count" style="color:var(--accent)">—</div>
+      <div class="stat-label">Open</div>
+    </div>
+    <div class="stat">
+      <div class="stat-num" id="resolved-count" style="color:var(--green)">—</div>
+      <div class="stat-label">Resolved</div>
+    </div>
+  </div>
+</header>
+
+<!-- ── App ───────────────────────────────────────────────────────────────── -->
+<div class="app">
+
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <div class="sidebar-header">
+      <h2>Report an Issue</h2>
+      <p>Pins are public and visible to everyone.</p>
+    </div>
+
+    <div class="form-wrap">
+      <div class="field">
+        <label>Address</label>
+        <input id="f-address" type="text" placeholder="123 Main St, City, State" autocomplete="off"/>
+      </div>
+      <div class="field">
+        <label>Category</label>
+        <select id="f-category">
+          <option value="">Select a category…</option>
+          <option>Pothole / Road Damage</option>
+          <option>Broken Streetlight</option>
+          <option>Graffiti / Vandalism</option>
+          <option>Illegal Dumping</option>
+          <option>Damaged Sidewalk</option>
+          <option>Flooding / Drainage</option>
+          <option>Noise Complaint</option>
+          <option>Other</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Description</label>
+        <textarea id="f-description" placeholder="Describe the issue in detail…"></textarea>
+      </div>
+      <div class="field">
+        <label>Your name (optional)</label>
+        <input id="f-name" type="text" placeholder="Anonymous"/>
+      </div>
+      <button class="btn-submit" id="submit-btn" onclick="submitComplaint()">
+        Drop a Pin
+      </button>
+      <div class="form-msg" id="form-msg"></div>
+    </div>
+
+    <div class="legend">
+      <div class="legend-item"><div class="pin-dot open"></div> Open issue</div>
+      <div class="legend-item"><div class="pin-dot resolved"></div> Resolved</div>
+    </div>
+
+    <div class="recent-wrap">
+      <div class="recent-title">Recent Complaints</div>
+      <div id="recent-list">
+        <div style="color:var(--muted);font-size:0.8rem">Loading…</div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Map -->
+  <div style="position:relative">
+    <div id="map"></div>
+    <div class="map-loading" id="map-loading">
+      <div class="spinner"></div>
+      <span style="font-size:0.8rem;color:var(--muted)">Loading pins…</span>
+    </div>
+  </div>
+
+</div>
+
+<!-- ── Complaint Modal ────────────────────────────────────────────────────── -->
+<div class="modal-overlay" id="modal-overlay" onclick="closeModal(event)">
+  <div class="modal" id="modal">
+    <div class="modal-head">
+      <div>
+        <h3 id="modal-title">Complaints at this location</h3>
+        <div class="modal-address" id="modal-address"></div>
+      </div>
+      <button class="modal-close" onclick="closeModalDirect()">✕</button>
+    </div>
+    <div class="modal-counter" id="modal-counter"></div>
+    <div class="swiper" id="complaint-swiper">
+      <div class="swiper-wrapper" id="swiper-wrapper"></div>
+      <div class="swiper-pagination"></div>
+      <div class="swiper-button-prev"></div>
+      <div class="swiper-button-next"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ─────────────────────────────────────────────────────────────────────────────
+// CONFIGURATION — update this to your backend URL
+// ─────────────────────────────────────────────────────────────────────────────
+const API_BASE = "http://localhost:8000";
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Map initialisation
+// ─────────────────────────────────────────────────────────────────────────────
+const map = L.map("map", { zoomControl: true }).setView([39.5, -98.35], 5);
+
+L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", {
+  attribution: '© OpenStreetMap contributors © CARTO',
+  subdomains: "abcd",
+  maxZoom: 19,
+}).addTo(map);
+
+let swiperInstance = null;
+let markersLayer  = L.layerGroup().addTo(map);
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Utility helpers
+// ─────────────────────────────────────────────────────────────────────────────
+function formatDate(iso) {
+  return new Date(iso).toLocaleDateString("en-US", {
+    month: "short", day: "numeric", year: "numeric",
+  });
+}
+
+function createPinIcon(count, allResolved) {
+  const cls  = allResolved ? "resolved" : "open";
+  const html = `<div class="pin-marker ${cls}"><span class="pin-count">${count}</span></div>`;
+  return L.divIcon({ html, className: "", iconSize: [28, 28], iconAnchor: [14, 28] });
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Load pins from API
+// ─────────────────────────────────────────────────────────────────────────────
+async function loadPins() {
+  document.getElementById("map-loading").style.display = "flex";
+  try {
+    const res = await fetch(`${API_BASE}/pins`);
+    if (!res.ok) throw new Error("API error");
+    const pins = await res.json();
+
+    markersLayer.clearLayers();
+
+    pins.forEach(pin => {
+      const icon   = createPinIcon(pin.complaints.length, pin.all_resolved);
+      const marker = L.marker([pin.lat, pin.lng], { icon });
+      marker.on("click", () => openModal(pin));
+      markersLayer.addLayer(marker);
+    });
+
+  } catch (e) {
+    console.error("Failed to load pins:", e);
+  } finally {
+    document.getElementById("map-loading").style.display = "none";
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Load recent complaints (sidebar list + header stats)
+// ─────────────────────────────────────────────────────────────────────────────
+async function loadRecent() {
+  try {
+    const res  = await fetch(`${API_BASE}/complaints`);
+    const list = await res.json();
+
+    const total    = list.length;
+    const open     = list.filter(c => c.status === "open").length;
+    const resolved = total - open;
+
+    document.getElementById("total-count").textContent    = total;
+    document.getElementById("open-count").textContent     = open;
+    document.getElementById("resolved-count").textContent = resolved;
+
+    const container = document.getElementById("recent-list");
+    if (list.length === 0) {
+      container.innerHTML = `<div style="color:var(--muted);font-size:0.8rem">No complaints yet. Be the first!</div>`;
+      return;
+    }
+
+    container.innerHTML = list.slice(0, 20).map(c => `
+      <div class="recent-item" onclick="flyToComplaint(${c.lat}, ${c.lng})">
+        <div class="recent-item-top">
+          <span class="recent-category">${c.category}</span>
+          <span class="recent-status ${c.status}">${c.status}</span>
+        </div>
+        <div class="recent-address">${c.address}</div>
+        <div class="recent-desc">${c.description}</div>
+        <div class="recent-date">${formatDate(c.created_at)} · ${c.submitter_name}</div>
+      </div>
+    `).join("");
+
+  } catch (e) {
+    console.error("Failed to load recent:", e);
+  }
+}
+
+function flyToComplaint(lat, lng) {
+  map.flyTo([lat, lng], 16, { duration: 1.2 });
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Submit complaint
+// ─────────────────────────────────────────────────────────────────────────────
+async function submitComplaint() {
+  const address     = document.getElementById("f-address").value.trim();
+  const category    = document.getElementById("f-category").value;
+  const description = document.getElementById("f-description").value.trim();
+  const name        = document.getElementById("f-name").value.trim();
+  const btn         = document.getElementById("submit-btn");
+  const msg         = document.getElementById("form-msg");
+
+  msg.className = "form-msg";
+  msg.textContent = "";
+
+  if (!address || !category || !description) {
+    msg.className = "form-msg error";
+    msg.textContent = "Please fill in address, category, and description.";
+    return;
+  }
+
+  btn.disabled     = true;
+  btn.textContent  = "Submitting…";
+
+  try {
+    const res = await fetch(`${API_BASE}/complaints`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        address,
+        category,
+        description,
+        submitter_name: name || "Anonymous",
+      }),
+    });
+
+    if (!res.ok) {
+      const err = await res.json();
+      throw new Error(err.detail || "Submission failed.");
+    }
+
+    const created = await res.json();
+    msg.className  = "form-msg success";
+    msg.textContent = "✓ Complaint submitted! Your pin is now live on the map.";
+
+    // Clear form
+    document.getElementById("f-address").value     = "";
+    document.getElementById("f-category").value    = "";
+    document.getElementById("f-description").value = "";
+    document.getElementById("f-name").value        = "";
+
+    // Refresh map and sidebar
+    await loadPins();
+    await loadRecent();
+
+    // Fly to new pin
+    map.flyTo([created.lat, created.lng], 16, { duration: 1.4 });
+
+  } catch (e) {
+    msg.className = "form-msg error";
+    msg.textContent = "Error: " + e.message;
+  } finally {
+    btn.disabled    = false;
+    btn.textContent = "Drop a Pin";
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Modal + carousel
+// ─────────────────────────────────────────────────────────────────────────────
+function openModal(pin) {
+  document.getElementById("modal-address").textContent = pin.address;
+  document.getElementById("modal-counter").textContent =
+    `${pin.complaints.length} complaint${pin.complaints.length !== 1 ? "s" : ""} at this location`;
+
+  const wrapper = document.getElementById("swiper-wrapper");
+  wrapper.innerHTML = pin.complaints.map(c => `
+    <div class="swiper-slide">
+      <div class="complaint-card">
+        <div class="card-top">
+          <span class="card-category">${c.category}</span>
+          <span class="card-status ${c.status}">${c.status === "resolved" ? "✓ Resolved" : "Open"}</span>
+        </div>
+        <p class="card-desc">${c.description}</p>
+        <div class="card-meta">
+          <span>${c.submitter_name}</span>
+          <span>${formatDate(c.created_at)}</span>
+        </div>
+      </div>
+    </div>
+  `).join("");
+
+  // Destroy previous Swiper instance before creating a new one
+  if (swiperInstance) { swiperInstance.destroy(true, true); }
+  swiperInstance = new Swiper("#complaint-swiper", {
+    slidesPerView: 1,
+    spaceBetween: 0,
+    pagination: { el: ".swiper-pagination", clickable: true },
+    navigation: {
+      nextEl: ".swiper-button-next",
+      prevEl: ".swiper-button-prev",
+    },
+  });
+
+  document.getElementById("modal-overlay").classList.add("open");
+}
+
+function closeModal(e) {
+  if (e.target === document.getElementById("modal-overlay")) closeModalDirect();
+}
+function closeModalDirect() {
+  document.getElementById("modal-overlay").classList.remove("open");
+}
+
+// Close with Escape key
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape") closeModalDirect();
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Auto-refresh every 30 seconds so all users see live data
+// ─────────────────────────────────────────────────────────────────────────────
+async function init() {
+  await Promise.all([loadPins(), loadRecent()]);
+  setInterval(async () => {
+    await loadPins();
+    await loadRecent();
+  }, 30_000);
+}
+
+init();
+</script>
+</body>
+</html>
